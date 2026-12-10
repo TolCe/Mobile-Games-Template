@@ -4,7 +4,9 @@
     "references": [
         "VContainer",
         "RichHaptic.Runtime",
-        "PrimeTween.Runtime"
+        "PrimeTween.Runtime",
+        "UnityEngine.UI",
+        "Unity.TextMeshPro"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

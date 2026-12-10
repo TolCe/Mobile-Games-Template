@@ -69,12 +69,26 @@ The core system lives in `Assets/Scripts/Core/Ads` (namespace `Template.Core.Ads
 - **Show ads:** inject `IAdController`. `ShowBanner` / `HideBanner`, `ShowInterstitial(onFinished)`, `ShowRewarded(earned => ...)`. The callbacks always fire, immediately if no ad was shown, so flows never stall. Grant rewards only when `earned` is true.
 - Pause gameplay and mute audio on `FullscreenAdOpened` / `FullscreenAdClosed`; Android doesn't pause the app for you. Drive "watch ad" buttons from `IsRewardedReady` / `RewardedReadyChanged`.
 - **Settings:** inject `IAdSettings`. Set `AdsRemoved = true` from the "remove ads" purchase (hides the banner and blocks interstitials; rewarded ads stay). Show a "Privacy settings" button only when `IsPrivacyOptionsRequired`, and open it with `ShowPrivacyOptions()`.
-- UMP consent runs before the SDK initializes; never call `MobileAds.Initialize` or load ads yourself. Never call the static `MobileAds` / `InterstitialAd` / `RewardedAd` APIs outside `Assets/Scripts/Core/Ads`.
+- UMP consent runs before the SDK initializes. The Bootstrap scene's `AdsSetupStep` starts both through `IAdsInitializer.Initialize()` once the device is online; never call `MobileAds.Initialize` or load ads yourself. Never call the static `MobileAds` / `InterstitialAd` / `RewardedAd` APIs outside `Assets/Scripts/Core/Ads`.
 - Add a new format (app open, rewarded interstitial) as its own unit class behind an interface, register it in `AdInstaller`, and add its ad unit IDs to `AdUnitIds` and the Checklist.
+
+## 5. Bootstrap scene: launch flow
+`Assets/Scenes/Bootstrap.unity` is build index 0 and doubles as the loading screen. Code lives in `Assets/Scripts/Core/Bootstrap` (namespace `Template.Core.Bootstrap`); settings in `Assets/Settings/BootstrapConfig.asset` (first scene to load, `Game` by default; minimum loading time; ads setup timeout).
+- `BootstrapFlow` runs every `IBootstrapStep` in registration order, drives the loading screen's status text and progress bar, then loads the first scene.
+- **Add launch work (SDKs, analytics, attribution, remote config, login) as a new `IBootstrapStep` class** registered in `BootstrapLifetimeScope.Configure`, after `InternetCheckStep`. Never initialize SDKs from gameplay scenes. A step that can hang must time out instead of blocking launch (see `AdsSetupStep`).
+- **Play mode always starts from Bootstrap** (Tools > Bootstrap > Play From Bootstrap, on by default) and then returns to the scene you had open, so services are always set up like on device. Keep the Bootstrap scene first in the build scene list; the Checklist reports an error otherwise.
+
+## 6. Internet check
+The core system lives in `Assets/Scripts/Core/Connectivity` (namespace `Template.Core.Connectivity`) and is registered by `ConnectivityInstaller` in the root scope. Settings are `Assets/Settings/ConnectivityConfig.asset` (master `Require Internet` toggle, probe URLs, intervals, pause behaviour); the popup is `Assets/Prefabs/NoInternetPopup.prefab`. Both are assigned on the `ProjectLifetimeScope` prefab.
+- It checks at launch (the Bootstrap waits until online), on a timer, and when the app regains focus. While offline the No Internet popup blocks input, pauses `Time.timeScale` and audio, retries automatically, and closes itself when the connection returns. Games need no code for this.
+- Inject `IConnectivityService` to read `IsOnline` or react to `StatusChanged` (for example to cancel a network request). Don't poll `Application.internetReachability` or send your own ping requests.
+- Restyle the popup by editing the prefab. Change its behaviour by replacing `INoInternetPopupView`, or the probe by replacing `IInternetProbe` (for example to ping your own backend), not by editing the service.
+- If a game must run in regions where Google and Apple endpoints are blocked, add its own HTTPS endpoint to the probe URLs.
 
 ## Project layout
 - `Assets/Scripts/Core/` holds reusable template code (asmdef `Template.Core`; references VContainer, RichHaptic.Runtime, PrimeTween.Runtime).
 - Put game-specific code in feature folders under `Assets/Scripts/`, each with its own asmdef when it grows. Keep the dependency direction Game → Core, never Core → Game.
+- `Assets/Art/Template/` holds the template's shared UI art: generated white sprites (`RoundedRect` 9-slice, `Circle`, `SoftShadow`, `WifiOff`, `SpinnerArc`) tinted per use, and the Lilita One font (SIL OFL, licence file alongside) as the TMP asset `LilitaOne SDF` plus a `Shadow` material preset. `Template.Core.UI` has `UIVerticalGradient` (vertex-color gradient, recolor in the Inspector) and `IdleFloat` (unscaled idle bob). Reuse these for new template UI and reskin per game by changing colors, sprites or the font, not code.
 - `Assets/Editor/` holds editor-only tools. **Tools > Checklist** (`Assets/Editor/Checklist/ProjectChecklistWindow.cs`) is the pre-release checklist. Add a section there for every release-critical setting a new system introduces.
 - Code style: 4-space indent, `private` camelCase fields without an underscore, PascalCase members, block-style `namespace` declarations under `Template.*`. Comment only what the code can't say.
 

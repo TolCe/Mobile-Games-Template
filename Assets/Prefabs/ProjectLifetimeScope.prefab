@@ -49,3 +49,5 @@ MonoBehaviour:
   autoRun: 1
   autoInjectGameObjects: []
   adConfig: {fileID: 11400000, guid: 1cac79aeb5bb9204ba855a9db60e3804, type: 2}
+  connectivityConfig: {fileID: 11400000, guid: 1f06458509fb4794fb0fad768b54825c, type: 2}
+  noInternetPopup: {fileID: 4540209841577257515, guid: 742d3ed9575477e4d94ebd8218c2775e, type: 3}

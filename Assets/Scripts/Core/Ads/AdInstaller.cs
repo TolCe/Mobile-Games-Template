@@ -22,7 +22,7 @@ namespace Template.Core.Ads
 
             builder.RegisterInstance(config);
             builder.Register<IAdSettings, AdSettings>(Lifetime.Singleton);
-            builder.RegisterEntryPoint<AdsInitializer>().As<IAdsInitializer>();
+            builder.Register<IAdsInitializer, AdsInitializer>(Lifetime.Singleton);
             builder.Register<IBannerAd, BannerAdUnit>(Lifetime.Singleton);
             builder.Register<IInterstitialAd, InterstitialAdUnit>(Lifetime.Singleton);
             builder.Register<IRewardedAd, RewardedAdUnit>(Lifetime.Singleton);

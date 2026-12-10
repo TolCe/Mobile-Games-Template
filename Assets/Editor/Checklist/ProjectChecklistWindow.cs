@@ -2,6 +2,9 @@ using System;
 using System.Collections.Generic;
 using Template.Core;
 using Template.Core.Ads;
+using Template.Core.Bootstrap;
+using Template.Core.Connectivity;
+using Template.Editor.Bootstrap;
 using UnityEditor;
 using UnityEngine;
 
@@ -52,6 +55,8 @@ namespace Template.Editor.Checklist
             sections.Clear();
             sections.Add(new Section { Title = "Google AdMob", Run = CheckAdMobAppIds });
             sections.Add(new Section { Title = "AdMob Ad Units", Run = CheckAdUnitIds });
+            sections.Add(new Section { Title = "Bootstrap", Run = CheckBootstrap });
+            sections.Add(new Section { Title = "Internet Check", Run = CheckConnectivity });
             Refresh();
         }
 
@@ -245,6 +250,120 @@ namespace Template.Editor.Checklist
             }
 
             return result;
+        }
+
+        private static IEnumerable<CheckResult> CheckBootstrap()
+        {
+            var scenes = EditorBuildSettings.scenes;
+            var bootstrapAsset = AssetDatabase.LoadAssetAtPath<SceneAsset>(BootstrapPlayModeStarter.BootstrapScenePath);
+            var firstEnabled = Array.Find(scenes, scene => scene.enabled);
+            var bootstrapFirst = firstEnabled != null && firstEnabled.path == BootstrapPlayModeStarter.BootstrapScenePath;
+            yield return new CheckResult
+            {
+                Title = "Bootstrap Scene",
+                Status = bootstrapFirst ? CheckStatus.Pass : CheckStatus.Error,
+                Message = bootstrapFirst
+                    ? "Bootstrap is the first scene in the build."
+                    : $"{BootstrapPlayModeStarter.BootstrapScenePath} must be the first enabled scene in the build scene list, or the internet check, consent and SDK setup never run.",
+                Context = bootstrapAsset
+            };
+
+            BootstrapConfig config = null;
+            if (bootstrapAsset != null)
+            {
+                foreach (var guid in AssetDatabase.FindAssets("t:BootstrapConfig"))
+                {
+                    config = AssetDatabase.LoadAssetAtPath<BootstrapConfig>(AssetDatabase.GUIDToAssetPath(guid));
+                    if (config != null) break;
+                }
+            }
+
+            if (config == null)
+            {
+                yield return new CheckResult
+                {
+                    Title = "Bootstrap Config",
+                    Status = CheckStatus.Error,
+                    Message = "No BootstrapConfig asset found. Create one with Create > Template > Bootstrap Config and assign it on the BootstrapLifetimeScope."
+                };
+                yield break;
+            }
+
+            var firstScene = config.FirstScene?.Trim();
+            var inBuild = !string.IsNullOrEmpty(firstScene) && Array.Exists(scenes, scene =>
+                scene.enabled && System.IO.Path.GetFileNameWithoutExtension(scene.path) == firstScene);
+            yield return new CheckResult
+            {
+                Title = "First Scene",
+                Status = inBuild ? CheckStatus.Pass : CheckStatus.Error,
+                Message = inBuild
+                    ? $"Bootstrap loads \"{firstScene}\"."
+                    : $"\"{firstScene}\" is not an enabled scene in the build scene list. Launch will stop on the loading screen.",
+                Context = config
+            };
+        }
+
+        private static IEnumerable<CheckResult> CheckConnectivity()
+        {
+            var scope = AssetDatabase.LoadAssetAtPath<ProjectLifetimeScope>(ProjectLifetimeScopePrefabPath);
+            var serialized = scope == null ? null : new SerializedObject(scope);
+            var config = serialized?.FindProperty("connectivityConfig")?.objectReferenceValue as ConnectivityConfig;
+            var popup = serialized?.FindProperty("noInternetPopup")?.objectReferenceValue as NoInternetPopupView;
+
+            yield return new CheckResult
+            {
+                Title = "No Internet Popup",
+                Status = popup != null ? CheckStatus.Pass : CheckStatus.Error,
+                Message = popup != null
+                    ? "Popup prefab assigned."
+                    : $"No popup prefab assigned on {ProjectLifetimeScopePrefabPath}.",
+                Context = popup != null ? popup : scope
+            };
+
+            if (config == null)
+            {
+                yield return new CheckResult
+                {
+                    Title = "Connectivity Config",
+                    Status = CheckStatus.Error,
+                    Message = $"No ConnectivityConfig assigned on {ProjectLifetimeScopePrefabPath}. Create one with Create > Template > Connectivity Config and assign it.",
+                    Context = scope
+                };
+                yield break;
+            }
+
+            yield return new CheckResult
+            {
+                Title = "Require Internet",
+                Status = config.RequireInternet ? CheckStatus.Pass : CheckStatus.Warning,
+                Message = config.RequireInternet
+                    ? "Players are blocked by the No Internet popup while offline."
+                    : "Internet is not required. The game never checks the connection and plays offline.",
+                Context = config
+            };
+
+            var urls = config.ProbeUrls;
+            var valid = 0;
+            var insecure = 0;
+            foreach (var url in urls)
+            {
+                if (string.IsNullOrWhiteSpace(url)) continue;
+                valid++;
+                if (!url.Trim().StartsWith("https://", StringComparison.OrdinalIgnoreCase)) insecure++;
+            }
+
+            var status = valid == 0 ? CheckStatus.Error : insecure > 0 ? CheckStatus.Warning : CheckStatus.Pass;
+            yield return new CheckResult
+            {
+                Title = "Probe URLs",
+                Status = config.RequireInternet ? status : CheckStatus.Pass,
+                Message = valid == 0
+                    ? "No probe URLs. Every check fails and players are always blocked."
+                    : insecure > 0
+                        ? $"{insecure} probe URL(s) are not HTTPS. iOS and Android block plain HTTP by default, so those checks always fail."
+                        : $"{valid} HTTPS probe URL(s).",
+                Context = config
+            };
         }
     }
 }

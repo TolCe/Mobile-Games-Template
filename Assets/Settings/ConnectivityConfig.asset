@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d56decba106c43c4b8da61e19eba9957, type: 3}
+  m_Name: ConnectivityConfig
+  m_EditorClassIdentifier: Template.Core::Template.Core.Connectivity.ConnectivityConfig
+  requireInternet: 1
+  probeUrls:
+  - https://connectivitycheck.gstatic.com/generate_204
+  - https://captive.apple.com/hotspot-detect.html
+  - https://www.cloudflare.com/cdn-cgi/trace
+  requestTimeout: 5
+  checkInterval: 15
+  offlineRetryInterval: 3
+  failuresBeforeOffline: 2
+  pauseGameWhileOffline: 1

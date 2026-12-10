@@ -4,15 +4,15 @@ using System.Threading;
 using GoogleMobileAds.Api;
 using GoogleMobileAds.Ump.Api;
 using UnityEngine;
-using VContainer.Unity;
 
 namespace Template.Core.Ads
 {
     /// <summary>Gathers privacy consent through Google's UMP, then initializes the Mobile Ads SDK.</summary>
-    public sealed class AdsInitializer : IAdsInitializer, IStartable
+    public sealed class AdsInitializer : IAdsInitializer
     {
         private readonly AdConfig config;
         private SynchronizationContext mainThread;
+        private bool started;
         private bool initializeRequested;
 
         public AdsInitializer(AdConfig config)
@@ -21,14 +21,20 @@ namespace Template.Core.Ads
         }
 
         public bool IsInitialized { get; private set; }
+        public bool IsSetupComplete { get; private set; }
 
         public event Action Initialized;
+        public event Action SetupCompleted;
 
-        void IStartable.Start()
+        public void Initialize()
         {
+            if (started) return;
+            started = true;
+
             if (!config.AdsEnabled)
             {
                 Debug.Log("[Ads] Ads are disabled in AdConfig.");
+                CompleteSetup();
                 return;
             }
 
@@ -96,6 +102,7 @@ namespace Template.Core.Ads
             else
             {
                 Debug.Log("[Ads] Consent does not allow ad requests. Ads stay off this session.");
+                CompleteSetup();
             }
         }
 
@@ -110,6 +117,14 @@ namespace Template.Core.Ads
         {
             IsInitialized = true;
             Initialized?.Invoke();
+            CompleteSetup();
+        }
+
+        private void CompleteSetup()
+        {
+            if (IsSetupComplete) return;
+            IsSetupComplete = true;
+            SetupCompleted?.Invoke();
         }
 
         private void Post(Action action)
